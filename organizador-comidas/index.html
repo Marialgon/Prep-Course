@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Organizador de Comidas</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="app-header">
+  <h1>🍽️ Organizador de Comidas</h1>
+  <p class="subtitle">Planifica tus comidas y cenas, y marca lo que ya te has tomado</p>
+</header>
+
+<main>
+  <section class="card" id="add-section">
+    <h2>Añadir plato</h2>
+    <form id="meal-form">
+      <div class="form-row">
+        <label for="meal-name">Nombre</label>
+        <input type="text" id="meal-name" placeholder="Ej. Lentejas con chorizo" required>
+      </div>
+
+      <div class="form-row">
+        <label>Tipo</label>
+        <div class="radio-group">
+          <label class="radio-pill"><input type="radio" name="meal-type" value="comida" checked> Comida</label>
+          <label class="radio-pill"><input type="radio" name="meal-type" value="cena"> Cena</label>
+          <label class="radio-pill"><input type="radio" name="meal-type" value="ambas"> Ambas</label>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label for="meal-date">Fecha (opcional)</label>
+        <input type="date" id="meal-date">
+        <span class="hint">Déjalo en blanco para guardarlo en el banco sin asignar a un día</span>
+      </div>
+
+      <div class="form-row">
+        <label for="meal-notes">Notas (opcional)</label>
+        <input type="text" id="meal-notes" placeholder="Ej. sobras para 2 días, con arroz aparte...">
+      </div>
+
+      <button type="submit" class="btn-primary">Añadir</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="planner">📅 Planificador</button>
+      <button class="tab-btn" data-tab="pool">🗂️ Banco sin asignar</button>
+      <button class="tab-btn" data-tab="history">✅ Historial</button>
+    </div>
+
+    <div id="tab-planner" class="tab-panel active">
+      <div id="planner-list" class="list"></div>
+      <p class="empty-msg" id="planner-empty">Todavía no has planificado ninguna comida con fecha.</p>
+    </div>
+
+    <div id="tab-pool" class="tab-panel">
+      <div id="pool-list" class="list"></div>
+      <p class="empty-msg" id="pool-empty">No tienes platos en el banco. Añade uno arriba sin ponerle fecha.</p>
+    </div>
+
+    <div id="tab-history" class="tab-panel">
+      <div id="history-list" class="list"></div>
+      <p class="empty-msg" id="history-empty">Aún no has marcado ninguna comida como tomada.</p>
+    </div>
+  </section>
+</main>
+
+<template id="meal-item-template">
+  <div class="meal-item">
+    <label class="checkbox-wrap">
+      <input type="checkbox" class="taken-checkbox">
+      <span class="checkmark"></span>
+    </label>
+    <div class="meal-info">
+      <span class="meal-type-badge"></span>
+      <span class="meal-name"></span>
+      <span class="meal-notes"></span>
+      <span class="meal-taken-date"></span>
+    </div>
+    <div class="meal-actions">
+      <input type="date" class="assign-date-input" title="Asignar/cambiar fecha">
+      <button class="btn-icon delete-btn" title="Eliminar">🗑️</button>
+    </div>
+  </div>
+</template>
+
+<script src="app.js"></script>
+</body>
+</html>
