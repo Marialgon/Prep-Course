@@ -45,6 +45,23 @@
     </form>
   </section>
 
+  <section class="card" id="bulk-section">
+    <h2>Organizar varias comidas a la vez</h2>
+    <p class="hint">Pega toda la comida que tienes, una por línea. Por defecto la app decide y reparte comida/cena de forma equilibrada. Si quieres forzar una franja concreta, empieza la línea con <code>comida:</code> o <code>cena:</code>.</p>
+    <form id="bulk-form">
+      <div class="form-row">
+        <label for="bulk-text">Comida disponible</label>
+        <textarea id="bulk-text" rows="6" placeholder="Lentejas con chorizo&#10;cena: Tortilla de patatas&#10;Arroz con pollo&#10;comida: Ensalada de pasta"></textarea>
+      </div>
+      <div class="form-row">
+        <label for="bulk-start-date">Empezar a repartir desde (opcional)</label>
+        <input type="date" id="bulk-start-date">
+        <span class="hint">Si lo dejas en blanco, empieza hoy y respeta lo que ya tengas planificado sin pisarlo</span>
+      </div>
+      <button type="submit" class="btn-primary">Organizar automáticamente</button>
+    </form>
+  </section>
+
   <section class="card">
     <div class="tabs">
       <button class="tab-btn active" data-tab="planner">📅 Planificador</button>

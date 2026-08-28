@@ -67,6 +67,108 @@ form.addEventListener('submit', (e) => {
   render();
 });
 
+// ---- Bulk organize ----
+const bulkForm = document.getElementById('bulk-form');
+
+function parseBulkLines(text) {
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const match = line.match(/^(comida|cena)\s*:\s*(.+)$/i);
+      if (match) {
+        return { name: match[2].trim(), forcedType: match[1].toLowerCase() };
+      }
+      return { name: line, forcedType: null };
+    })
+    .filter((item) => item.name.length > 0);
+}
+
+function addDaysISO(iso, days) {
+  const d = new Date(iso + 'T00:00:00');
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function isSlotFree(date, slotType) {
+  return !meals.some(
+    (m) => m.date === date && !m.taken && (m.type === slotType || m.type === 'ambas')
+  );
+}
+
+function organizeBulk(items, startDate) {
+  const forcedComida = items.filter((i) => i.forcedType === 'comida').map((i) => i.name);
+  const forcedCena = items.filter((i) => i.forcedType === 'cena').map((i) => i.name);
+  const flexible = items.filter((i) => !i.forcedType).map((i) => i.name);
+
+  const comidaNames = [...forcedComida];
+  const cenaNames = [...forcedCena];
+  flexible.forEach((name) => {
+    if (comidaNames.length <= cenaNames.length) comidaNames.push(name);
+    else cenaNames.push(name);
+  });
+
+  const newMeals = [];
+  let cursor = startDate || todayISO();
+  let ci = 0;
+  let ni = 0;
+  let safety = 0;
+
+  while ((ci < comidaNames.length || ni < cenaNames.length) && safety < 3650) {
+    safety++;
+    if (ci < comidaNames.length && isSlotFree(cursor, 'comida')) {
+      const meal = {
+        id: crypto.randomUUID(),
+        name: comidaNames[ci++],
+        type: 'comida',
+        date: cursor,
+        notes: '',
+        taken: false,
+        takenDate: null,
+        createdAt: new Date().toISOString(),
+      };
+      meals.push(meal);
+      newMeals.push(meal);
+    }
+    if (ni < cenaNames.length && isSlotFree(cursor, 'cena')) {
+      const meal = {
+        id: crypto.randomUUID(),
+        name: cenaNames[ni++],
+        type: 'cena',
+        date: cursor,
+        notes: '',
+        taken: false,
+        takenDate: null,
+        createdAt: new Date().toISOString(),
+      };
+      meals.push(meal);
+      newMeals.push(meal);
+    }
+    cursor = addDaysISO(cursor, 1);
+  }
+
+  return newMeals;
+}
+
+bulkForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = document.getElementById('bulk-text').value;
+  const items = parseBulkLines(text);
+  if (items.length === 0) return;
+
+  const startDate = document.getElementById('bulk-start-date').value || null;
+  organizeBulk(items, startDate);
+  saveMeals(meals);
+  bulkForm.reset();
+  render();
+
+  document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
+  document.querySelector('.tab-btn[data-tab="planner"]').classList.add('active');
+  document.getElementById('tab-planner').classList.add('active');
+});
+
 // ---- Tabs ----
 document.querySelectorAll('.tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => {

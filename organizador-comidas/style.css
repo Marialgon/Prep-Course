@@ -73,13 +73,28 @@ main {
 }
 
 .form-row input[type="text"],
-.form-row input[type="date"] {
+.form-row input[type="date"],
+.form-row textarea {
   padding: 0.6rem 0.7rem;
   border: 1px solid var(--border);
   border-radius: 8px;
   font-size: 1rem;
   background: var(--bg);
   color: var(--text);
+  font-family: inherit;
+  resize: vertical;
+}
+
+#bulk-section > .hint {
+  display: block;
+  margin: -0.4rem 0 1rem;
+}
+
+#bulk-section code {
+  background: var(--border);
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+  font-size: 0.85em;
 }
 
 .hint {
