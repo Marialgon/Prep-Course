@@ -4,11 +4,13 @@
 // ───────── Lo que puedes cambiar ─────────
 const ANIO = 2027;
 const CONTADORES = {
-  libros: { emoji: "📚", nombre: "Libros", uno: "libro", objetivo: 24, colores: ["#F58A07", "#D93A2B"] },
-  pelis: { emoji: "🍿", nombre: "Pelis", uno: "peli", objetivo: 52, colores: ["#7B2FF7", "#3B5BDB"] },
-  series: { emoji: "📺", nombre: "Series", uno: "serie", objetivo: 12, colores: ["#06906C", "#006D94"] },
+  libros: { emoji: "📚", nombre: "Libros", uno: "libro", objetivo: 24, color: "#7A5C3E" },
+  pelis: { emoji: "🍿", nombre: "Pelis", uno: "peli", objetivo: 52, color: "#8C2F39" },
+  series: { emoji: "📺", nombre: "Series", uno: "serie", objetivo: 12, color: "#2F5D62" },
 };
-const RECUERDOS = { emoji: "💖", nombre: "Recuerdos", colores: ["#F0427F", "#9D1C9A"] };
+const RECUERDOS = { emoji: "💖", nombre: "Recuerdos", color: "#B5615A" };
+const PAPEL = "#F6F1E7"; // fondo de los widgets
+const LOMOS = ["#8C2F39", "#2F5D62", "#C99A3B", "#3D405B", "#B5615A", "#6B7F5E", "#7A5C3E"]; // libros
 const TIPOS = [
   ["🎤", "Concierto"], ["🎭", "Teatro"], ["🖼️", "Exposición"], ["🍝", "Restaurante"],
   ["✈️", "Viaje"], ["🎉", "Fiesta"], ["💖", "Otro momento"],
@@ -20,6 +22,12 @@ const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio",
 const DIAS = ["L", "M", "X", "J", "V", "S", "D"];
 const BLANCO = new Color("#FFFFFF");
 const SUAVE = new Color("#FFFFFF", 0.85);
+const TINTA = new Color("#2B2A28");
+const GRIS = new Color("#2B2A28", 0.62);
+const TENUE = new Color("#2B2A28", 0.2);
+const letra = (n) => new Font("Georgia", n);
+const negrita = (n) => new Font("Georgia-Bold", n);
+const cursiva = (n) => new Font("Georgia-Italic", n);
 
 // ───────── Fechas (texto AAAA-MM-DD, siempre en hora local) ─────────
 const dos = (n) => String(n).padStart(2, "0");
@@ -90,40 +98,123 @@ function borrarFoto(id) {
   for (const mini of [true, false]) if (fm.fileExists(rutaFoto(id, mini))) fm.remove(rutaFoto(id, mini));
 }
 
+// ───────── Dibujos ─────────
+// Lienzo en puntos; se pinta al triple de tamaño para que salga nítido.
+function dibujar(ancho, alto, pintar) {
+  const E = 3, ctx = new DrawContext();
+  ctx.size = new Size(ancho * E, alto * E);
+  ctx.opaque = false;
+  ctx.respectScreenScale = false;
+  const trazo = (p, relleno, borde, grosor = 1) => {
+    if (relleno) { ctx.addPath(p); ctx.setFillColor(relleno); ctx.fillPath(); }
+    if (borde) { ctx.addPath(p); ctx.setStrokeColor(borde); ctx.setLineWidth(grosor * E); ctx.strokePath(); }
+  };
+  pintar({
+    caja(x, y, w, h, r, relleno, borde, grosor) {
+      const p = new Path();
+      p.addRoundedRect(new Rect(x * E, y * E, w * E, h * E), r * E, r * E);
+      trazo(p, relleno, borde, grosor);
+    },
+    linea(x1, y1, x2, y2, color, grosor) {
+      const p = new Path();
+      p.move(new Point(x1 * E, y1 * E));
+      p.addLine(new Point(x2 * E, y2 * E));
+      trazo(p, null, color, grosor);
+    },
+    curva(x1, y1, x2, y2, cx, cy, color, grosor) {
+      const p = new Path();
+      p.move(new Point(x1 * E, y1 * E));
+      p.addQuadCurve(new Point(x2 * E, y2 * E), new Point(cx * E, cy * E));
+      trazo(p, null, color, grosor);
+    },
+  });
+  return ctx.getImage();
+}
+// Reparte `total` piezas en el hueco; `forma` es el alto de cada pieza entre su ancho.
+function rejilla(total, ancho, alto, forma) {
+  const lado = Math.sqrt((ancho * alto) / (forma * total));
+  const filas = Math.max(1, Math.min(total, Math.round(alto / (forma * lado))));
+  const cols = Math.ceil(total / filas);
+  return { filas: Math.ceil(total / cols), cols, w: ancho / cols };
+}
+const DIBUJOS = {
+  // Una estantería: cada libro leído es un lomo; los que faltan, solo la silueta.
+  libros: (ancho, alto, hechos, total) => dibujar(ancho, alto, (d) => {
+    const { filas, cols, w } = rejilla(total, ancho, alto, 3.6), h = alto / filas;
+    for (let f = 0; f < filas; f++) {
+      const suelo = (f + 1) * h - 1.5;
+      for (let c = 0; c < cols && f * cols + c < total; c++) {
+        const i = f * cols + c;
+        const lw = w * [0.84, 0.68, 0.9, 0.74, 0.8][i % 5];
+        const lh = (h - 4) * [0.9, 0.76, 0.84, 0.97, 0.7, 0.88, 0.8][i % 7];
+        const x = c * w + (w - lw) / 2, y = suelo - lh, r = Math.min(1.5, lw / 6);
+        if (i >= hechos) { d.caja(x, y, lw, lh - 0.5, r, null, TENUE, 0.8); continue; }
+        d.caja(x, y, lw, lh, r, new Color(LOMOS[i % LOMOS.length]));
+        const banda = new Color(PAPEL, 0.75);
+        d.linea(x, y + lh * 0.16, x + lw, y + lh * 0.16, banda, 0.9);
+        if (i % 2) d.linea(x, y + lh * 0.24, x + lw, y + lh * 0.24, banda, 0.9);
+        if (i % 3 === 0) d.linea(x, y + lh * 0.84, x + lw, y + lh * 0.84, banda, 0.9);
+      }
+      d.linea(0, suelo + 0.7, ancho, suelo + 0.7, TINTA, 1.4);
+    }
+  }),
+  // Una sala de cine: cada peli vista ocupa una butaca.
+  pelis: (ancho, alto, hechos, total) => dibujar(ancho, alto, (d) => {
+    const arriba = total > 1 ? 13 : 0;
+    if (arriba) d.curva(ancho * 0.1, 7, ancho * 0.9, 7, ancho / 2, 0, TINTA, 2);
+    const { filas, cols, w } = rejilla(total, ancho, alto - arriba, 1);
+    const h = (alto - arriba) / filas, s = Math.min(w, h) * 0.8;
+    for (let i = 0; i < total; i++) {
+      const f = Math.floor(i / cols), enFila = Math.min(cols, total - f * cols);
+      const x = (ancho - enFila * w) / 2 + (i % cols) * w + (w - s) / 2;
+      const y = arriba + f * h + (h - s) / 2;
+      const color = i < hechos ? new Color(CONTADORES.pelis.color) : TENUE;
+      d.caja(x + s * 0.14, y, s * 0.72, s * 0.56, s * 0.2, color);
+      d.caja(x, y + s * 0.64, s, s * 0.34, s * 0.14, color);
+    }
+  }),
+  // Una pared de teles: cada serie terminada enciende una.
+  series: (ancho, alto, hechos, total) => dibujar(ancho, alto, (d) => {
+    const { filas, cols, w } = rejilla(total, ancho, alto, 0.9), h = alto / filas;
+    const s = Math.min(w * 0.84, h / 1.0);
+    for (let i = 0; i < total; i++) {
+      const f = Math.floor(i / cols), si = i < hechos;
+      const x = (i % cols) * w + (w - s) / 2, y = f * h + (h - s * 0.9) / 2;
+      const color = si ? new Color(CONTADORES.series.color) : TENUE, g = Math.max(0.9, s * 0.04);
+      const cy = y + s * 0.22, ch = s * 0.6;
+      d.linea(x + s * 0.5, cy, x + s * 0.3, y + s * 0.03, color, g);
+      d.linea(x + s * 0.5, cy, x + s * 0.7, y + s * 0.03, color, g);
+      d.linea(x + s * 0.24, cy + ch, x + s * 0.18, cy + ch + s * 0.07, color, g);
+      d.linea(x + s * 0.76, cy + ch, x + s * 0.82, cy + ch + s * 0.07, color, g);
+      d.caja(x + g / 2, cy, s - g, ch, s * 0.1, si ? color : null, si ? null : color, g);
+      d.caja(x + s * 0.1, cy + s * 0.09, s * 0.58, ch - s * 0.18, s * 0.07,
+        si ? new Color("#E9C46A") : null, si ? null : color, g);
+      for (const b of [0.2, 0.36]) {
+        d.caja(x + s * 0.78, cy + s * b - s * 0.04, s * 0.09, s * 0.09, s * 0.045, si ? new Color(PAPEL) : color);
+      }
+    }
+  }),
+  // Una polaroid.
+  recuerdos: (ancho, alto) => dibujar(ancho, alto, (d) => {
+    const h = alto * 0.94, w = h * 0.82, x = (ancho - w) / 2, y = alto * 0.03;
+    d.caja(x, y, w, h, 2, new Color("#FFFFFF"), TINTA, 1.1);
+    d.caja(x + w * 0.1, y + w * 0.1, w * 0.8, w * 0.8, 1, new Color(RECUERDOS.color));
+    d.caja(x + w * 0.55, y + w * 0.22, w * 0.2, w * 0.2, w * 0.1, new Color("#E9C46A"));
+    d.curva(x + w * 0.1, y + w * 0.82, x + w * 0.9, y + w * 0.76, x + w * 0.4, y + w * 0.4, new Color(PAPEL), 1.3);
+  }),
+};
+
 // ───────── Widgets ─────────
 function enlace(tipo) {
   const base = URLScheme.forRunningScript();
   return `${base}${base.includes("?") ? "&" : "?"}tipo=${tipo}`;
 }
-function degradado(colores) {
-  const g = new LinearGradient();
-  g.colors = colores.map((c) => new Color(c));
-  g.locations = [0, 1];
-  g.startPoint = new Point(0, 0);
-  g.endPoint = new Point(1, 1);
-  return g;
-}
-function texto(donde, t, fuente, color = BLANCO, lineas = 1) {
+function texto(donde, t, fuente, color = TINTA, lineas = 1) {
   const x = donde.addText(t);
   x.font = fuente;
   x.textColor = color;
   x.lineLimit = lineas;
   return x;
-}
-function barra(parte, ancho, alto) {
-  const ctx = new DrawContext();
-  ctx.size = new Size(ancho, alto);
-  ctx.opaque = false;
-  const pintar = (w, color) => {
-    const p = new Path();
-    p.addRoundedRect(new Rect(0, 0, w, alto), alto / 2, alto / 2);
-    ctx.addPath(p);
-    ctx.setFillColor(color);
-    ctx.fillPath();
-  };
-  pintar(ancho, new Color("#FFFFFF", 0.3));
-  if (parte > 0) pintar(Math.max(alto, ancho * Math.min(1, parte)), BLANCO);
-  return ctx.getImage();
 }
 function fraseVacia(tipo) {
   const d = diasParaEmpezar();
@@ -133,56 +224,62 @@ function fraseVacia(tipo) {
 
 function widgetContador(w, tipo, familia) {
   const c = CONTADORES[tipo], cosas = lista(tipo), meta = objetivo(tipo);
-  const pequeno = familia === "small", grande = familia === "large" || familia === "extraLarge";
+  const total = Math.max(meta, cosas.length);
+  const dibujo = (donde, ancho, alto) => donde.addImage(DIBUJOS[tipo](ancho, alto, cosas.length, total));
+  const cifra = (donde, conNombre) => {
+    const s = donde.addStack();
+    s.bottomAlignContent();
+    texto(s, String(cosas.length), negrita(30)).minimumScaleFactor = 0.6;
+    s.addSpacer(4);
+    texto(s, `de ${meta}`, letra(13), GRIS);
+    if (conNombre) { s.addSpacer(); texto(s, c.nombre, cursiva(14)); }
+  };
+  const ultimas = (donde, cuantas) => {
+    if (!cosas.length) texto(donde, fraseVacia(tipo), cursiva(12), GRIS, 2);
+    cosas.slice(0, cuantas).forEach((x, i) => {
+      if (i) donde.addSpacer(3);
+      const fila = donde.addStack();
+      texto(fila, x.titulo, letra(12));
+      fila.addSpacer(5);
+      if (x.nota) texto(fila, `${x.nota}★`, letra(11), GRIS);
+    });
+  };
 
-  const cab = w.addStack();
-  cab.centerAlignContent();
-  texto(cab, c.emoji, Font.systemFont(20));
-  cab.addSpacer(6);
-  texto(cab, c.nombre, Font.boldRoundedSystemFont(15));
-  cab.addSpacer();
-  if (!pequeno) texto(cab, String(ANIO), Font.mediumRoundedSystemFont(13), SUAVE);
-  w.addSpacer();
-
-  const cuerpo = w.addStack();
-  if (grande) cuerpo.layoutVertically(); else cuerpo.bottomAlignContent();
-  const cifra = cuerpo.addStack();
-  cifra.bottomAlignContent();
-  texto(cifra, String(cosas.length), Font.heavyRoundedSystemFont(46)).minimumScaleFactor = 0.6;
-  cifra.addSpacer(4);
-  texto(cifra, `/ ${meta}`, Font.semiboldRoundedSystemFont(16), SUAVE);
-
-  if (!pequeno) {
-    cuerpo.addSpacer(grande ? 10 : 18);
-    const col = cuerpo.addStack();
+  if (familia === "small") {
+    dibujo(w, 130, 78);
+    w.addSpacer();
+    cifra(w, true);
+  } else if (familia === "medium") {
+    const fila = w.addStack();
+    fila.centerAlignContent();
+    dibujo(fila, 160, 112).imageSize = new Size(148, 103.6);
+    fila.addSpacer(16);
+    const col = fila.addStack();
     col.layoutVertically();
-    if (!cosas.length) texto(col, fraseVacia(tipo), Font.mediumRoundedSystemFont(13), SUAVE);
-    for (const x of cosas.slice(0, grande ? 7 : 3)) {
-      const fila = col.addStack();
-      texto(fila, x.titulo, Font.semiboldRoundedSystemFont(13));
-      fila.addSpacer(6);
-      if (x.nota) texto(fila, "★" + x.nota, Font.semiboldRoundedSystemFont(12), SUAVE);
-      col.addSpacer(4);
-    }
-  }
-  w.addSpacer(8);
-  w.addImage(barra(cosas.length / meta, pequeno ? 480 : 1200, pequeno ? 24 : 28));
-  if (pequeno) {
-    w.addSpacer(6);
-    texto(w, cosas.length ? cosas[0].titulo : fraseVacia(tipo), Font.mediumRoundedSystemFont(11), SUAVE);
+    texto(col, c.nombre, cursiva(14));
+    cifra(col, false);
+    col.addSpacer(5);
+    ultimas(col, 3);
+    fila.addSpacer();
+  } else {
+    dibujo(w, 310, 150);
+    w.addSpacer();
+    cifra(w, true);
+    w.addSpacer(8);
+    ultimas(w, 4);
   }
 }
 
-async function calendario(donde, mes, lado, hueco, conFotos) {
+async function calendario(donde, mes, lado, hueco, grande) {
   const deLunes = (new Date(ANIO, mes, 1).getDay() + 6) % 7;
   const total = new Date(ANIO, mes + 1, 0).getDate();
   const cab = donde.addStack();
   cab.spacing = hueco;
   for (const d of DIAS) {
     const s = cab.addStack();
-    s.size = new Size(lado, conFotos ? 14 : 11);
+    s.size = new Size(lado, grande ? 14 : 11);
     s.centerAlignContent();
-    texto(s, d, Font.boldRoundedSystemFont(conFotos ? 11 : 8), SUAVE);
+    texto(s, d, cursiva(grande ? 11 : 8), GRIS);
   }
   for (let ini = 1 - deLunes; ini <= total; ini += 7) {
     donde.addSpacer(hueco);
@@ -193,23 +290,19 @@ async function calendario(donde, mes, lado, hueco, conFotos) {
       s.size = new Size(lado, lado);
       s.centerAlignContent();
       if (dia < 1 || dia > total) { s.addSpacer(); continue; }
-      s.cornerRadius = conFotos ? 9 : 4;
-      const fecha = fechaDe(mes, dia), rs = recuerdosDe(fecha), esHoy = fecha === HOY;
+      const fecha = fechaDe(mes, dia), rs = recuerdosDe(fecha);
       const conFoto = rs.find((r) => r.foto);
-      const foto = conFotos && conFoto ? await leerFoto(conFoto.id, true) : null;
+      const foto = grande && conFoto ? await leerFoto(conFoto.id, true) : null;
+      s.cornerRadius = foto ? 4 : lado / 2;
       if (foto) {
         s.backgroundImage = foto;
         s.addSpacer();
-      } else if (rs.length) {
-        s.backgroundColor = new Color("#FFFFFF", 0.3);
-        texto(s, rs[0].emoji, Font.systemFont(lado * 0.6)).minimumScaleFactor = 0.5;
       } else {
-        if (esHoy) s.backgroundColor = BLANCO;
-        else if (conFotos) s.backgroundColor = new Color("#FFFFFF", 0.12);
-        texto(s, String(dia), Font.semiboldRoundedSystemFont(conFotos ? 14 : 9),
-          esHoy ? new Color(RECUERDOS.colores[1]) : BLANCO).minimumScaleFactor = 0.6;
+        if (rs.length) s.backgroundColor = new Color(RECUERDOS.color, grande ? 0.22 : 1);
+        if (rs.length && grande) texto(s, rs[0].emoji, letra(18)).minimumScaleFactor = 0.5;
+        else texto(s, String(dia), letra(grande ? 14 : 9), rs.length ? new Color("#FFFFFF") : TINTA).minimumScaleFactor = 0.6;
       }
-      if (esHoy) { s.borderColor = BLANCO; s.borderWidth = conFotos ? 2 : 1; }
+      if (fecha === HOY) { s.borderColor = TINTA; s.borderWidth = grande ? 1.5 : 1; }
     }
   }
 }
@@ -219,22 +312,21 @@ async function widgetRecuerdos(w, familia) {
   const pantalla = Device.screenSize();
   const amplio = Math.min(pantalla.width, pantalla.height) >= 390;
   const delMes = lista("recuerdos").filter((r) => aFecha(r.fecha).getMonth() === MES_ACTUAL);
-  const titulo = (donde) => texto(donde, `${RECUERDOS.emoji} ${MESES[MES_ACTUAL]}`,
-    Font.boldRoundedSystemFont(grande ? 18 : 12));
+  const titulo = (donde) => texto(donde, MESES[MES_ACTUAL], cursiva(grande ? 22 : 13));
 
   if (familia !== "medium") {
     const cab = w.addStack();
-    cab.centerAlignContent();
+    cab.bottomAlignContent();
     titulo(cab);
     cab.addSpacer();
-    if (grande) texto(cab, `${lista("recuerdos").length} en ${ANIO}`, Font.mediumRoundedSystemFont(13), SUAVE);
+    if (grande) texto(cab, `${lista("recuerdos").length} recuerdos en ${ANIO}`, letra(12), GRIS);
     w.addSpacer(grande ? 6 : 2);
     const centro = w.addStack();
     centro.addSpacer();
     const cal = centro.addStack();
     cal.layoutVertically();
     centro.addSpacer();
-    await calendario(cal, MES_ACTUAL, grande ? (amplio ? 40 : 35) : (amplio ? 17 : 14), grande ? 4 : 1, grande);
+    await calendario(cal, MES_ACTUAL, grande ? (amplio ? 40 : 34) : (amplio ? 17 : 14), grande ? 4 : 1, grande);
     return;
   }
   const fila = w.addStack();
@@ -244,47 +336,42 @@ async function widgetRecuerdos(w, familia) {
   titulo(izq);
   izq.addSpacer(2);
   await calendario(izq, MES_ACTUAL, amplio ? 17 : 14, 1, false);
-  fila.addSpacer(16);
+  fila.addSpacer(18);
   const der = fila.addStack();
   der.layoutVertically();
-  if (!delMes.length) texto(der, fraseVacia("recuerdos"), Font.mediumRoundedSystemFont(13), SUAVE, 3);
-  for (const r of delMes.slice(0, 3)) {
-    texto(der, `${r.emoji} ${r.titulo}`, Font.semiboldRoundedSystemFont(13));
-    texto(der, bonita(r.fecha), Font.mediumRoundedSystemFont(11), SUAVE);
-    der.addSpacer(5);
-  }
+  if (!delMes.length) texto(der, fraseVacia("recuerdos"), cursiva(13), GRIS, 3);
+  delMes.slice(0, 3).forEach((r, i) => {
+    if (i) der.addSpacer(6);
+    texto(der, r.titulo, letra(13));
+    texto(der, bonita(r.fecha), cursiva(11), GRIS);
+  });
   fila.addSpacer();
 }
 
 function widgetTodo(w, familia) {
   const pequeno = familia === "small";
   const bloques = [...Object.keys(CONTADORES), "recuerdos"];
-  if (!pequeno) {
-    texto(w, `✨ Mi ${ANIO}`, Font.boldRoundedSystemFont(15));
-    w.addSpacer(8);
-  }
+  if (!pequeno) texto(w, `Mi ${ANIO}`, cursiva(16));
   const porFila = familia === "medium" ? 4 : 2;
   for (let i = 0; i < bloques.length; i += porFila) {
-    if (i) w.addSpacer(8);
+    if (i || !pequeno) w.addSpacer(8);
     const fila = w.addStack();
-    fila.spacing = 8;
     for (const tipo of bloques.slice(i, i + porFila)) {
-      const c = CONTADORES[tipo] || RECUERDOS;
       const s = fila.addStack();
       s.layoutVertically();
-      s.backgroundGradient = degradado(c.colores);
-      s.cornerRadius = 14;
       s.url = enlace(tipo);
       s.addSpacer();
-      const centrado = (t, f, color) => {
+      const centrado = (poner) => {
         const l = s.addStack();
         l.addSpacer();
-        texto(l, t, f, color).minimumScaleFactor = 0.6;
+        poner(l);
         l.addSpacer();
       };
-      centrado(c.emoji, Font.systemFont(pequeno ? 16 : 22));
-      centrado(String(lista(tipo).length), Font.heavyRoundedSystemFont(pequeno ? 20 : 26));
-      if (!pequeno) centrado(c.nombre, Font.mediumRoundedSystemFont(11), SUAVE);
+      const lado = pequeno ? 28 : 38, piezas = tipo === "libros" ? 3 : 1;
+      centrado((l) => { l.addImage(DIBUJOS[tipo](lado, lado, piezas, piezas)).imageSize = new Size(lado, lado); });
+      s.addSpacer(pequeno ? 2 : 4);
+      centrado((l) => { texto(l, String(lista(tipo).length), negrita(pequeno ? 18 : 22)).minimumScaleFactor = 0.6; });
+      if (!pequeno) centrado((l) => { texto(l, (CONTADORES[tipo] || RECUERDOS).nombre, cursiva(11), GRIS); });
       s.addSpacer();
     }
   }
@@ -295,8 +382,7 @@ async function crearWidget(tipo, familia) {
   const margen = tipo === "recuerdos" && familia === "small" ? 10 : 14;
   w.setPadding(margen, margen, margen, margen);
   w.url = enlace(tipo);
-  const c = CONTADORES[tipo] || (tipo === "recuerdos" ? RECUERDOS : { colores: ["#2B2D42", "#1B1B2F"] });
-  w.backgroundGradient = degradado(c.colores);
+  w.backgroundColor = new Color(PAPEL);
   if (CONTADORES[tipo]) widgetContador(w, tipo, familia);
   else if (tipo === "recuerdos") await widgetRecuerdos(w, familia);
   else widgetTodo(w, familia);
@@ -438,7 +524,7 @@ async function mostrar(pintar) { // pintar(tabla, y) rellena la tabla; y(accion)
 const pantallaContador = (tipo) => mostrar((t, y) => {
   const c = CONTADORES[tipo], cosas = lista(tipo), meta = objetivo(tipo);
   filaTexto(t, `${c.emoji} ${c.nombre}: ${cosas.length} de ${meta}`, "Toca aquí para cambiar el objetivo",
-    y(() => cambiarObjetivo(tipo)), c.colores[1]);
+    y(() => cambiarObjetivo(tipo)), c.color);
   filaTexto(t, `➕ Añadir ${c.uno}`, "", y(() => anadir(tipo)));
   for (const x of cosas) {
     filaTexto(t, x.titulo, [bonita(x.fecha), estrellas(x.nota)].filter(Boolean).join("  ·  "), y(() => editar(tipo, x)));
@@ -495,7 +581,7 @@ function pantallaRecuerdos() {
       t.addRow(f);
     }
     const delMes = lista("recuerdos").filter((r) => aFecha(r.fecha).getMonth() === mes);
-    filaTexto(t, delMes.length ? "Recuerdos del mes" : "Toca un día para guardar un recuerdo", "", null, RECUERDOS.colores[1]);
+    filaTexto(t, delMes.length ? "Recuerdos del mes" : "Toca un día para guardar un recuerdo", "", null, RECUERDOS.color);
     for (const r of delMes) {
       const f = new UITableRow();
       f.height = 70;
@@ -515,11 +601,11 @@ function pantallaRecuerdos() {
 
 const abrir = (tipo) => (tipo === "recuerdos" ? pantallaRecuerdos() : pantallaContador(tipo));
 const pantallaInicio = () => mostrar((t, y) => {
-  filaTexto(t, `✨ Mi ${ANIO}`, diasParaEmpezar() > 0 ? fraseVacia("libros") : "", null, "#2B2D42");
+  filaTexto(t, `✨ Mi ${ANIO}`, diasParaEmpezar() > 0 ? fraseVacia("libros") : "", null, "#2B2A28");
   for (const [tipo, c] of [...Object.entries(CONTADORES), ["recuerdos", RECUERDOS]]) {
     const n = lista(tipo).length;
     filaTexto(t, `${c.emoji} ${c.nombre}`, tipo === "recuerdos" ? `${n} guardados` : `${n} de ${objetivo(tipo)}`,
-      y(() => abrir(tipo)), c.colores[1]);
+      y(() => abrir(tipo)), c.color);
   }
 });
 
